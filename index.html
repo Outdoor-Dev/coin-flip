@@ -16,7 +16,16 @@
     border-radius: 24px; box-shadow: 0 8px 28px #14274a16;
   }
   h1 { margin: 0 0 20px; font-size: 28px }
-  .stage { perspective: 700px; padding-top: 18px }
+  .stage { perspective: 700px; padding-top: 40px }
+  .stage::after {
+    content: ''; display: block; width: 76px; height: 9px; margin: 9px auto 0;
+    background: #14274a38; border-radius: 50%; filter: blur(4px);
+  }
+  .stage.tossing::after { animation: shadow 2300ms ease-in-out }
+  @keyframes shadow {
+    35%, 60% { transform: scale(.55); opacity: .35 }
+    86% { transform: scale(1.1); opacity: 1 }
+  }
   .coin {
     position: relative; width: min(160px, 70vw); aspect-ratio: 1;
     margin: auto; transform-style: preserve-3d;
@@ -56,11 +65,21 @@
 </main>
 <script>
   const coin = document.getElementById('coin');
+  const stage = coin.parentElement;
   const result = document.getElementById('result');
   const button = document.getElementById('flip');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let faceAngle = 0;
   let flipping = false;
+
+  function pose(offset, x, y, tilt, angle, scaleX = 1, scaleY = scaleX) {
+    return {
+      offset,
+      transform: 'translate(' + x + 'px, ' + y + 'px) rotateZ(' + tilt +
+        'deg) rotateY(' + angle + 'deg) scale(' + scaleX + ', ' + scaleY + ')',
+      easing: 'cubic-bezier(.45,.08,.55,.92)',
+    };
+  }
 
   button.addEventListener('click', async () => {
     if (flipping) return;
@@ -73,15 +92,36 @@
 
     try {
       if (!reducedMotion.matches) {
-        const endAngle = 1440 + nextAngle;
-        const middleAngle = (faceAngle + endAngle) / 2;
-        await coin.animate([
-          { transform: 'rotateY(' + faceAngle + 'deg)' },
-          { transform: 'translateY(-28px) rotateY(' + middleAngle + 'deg)' },
-          { transform: 'rotateY(' + endAngle + 'deg)' }
-        ], { duration: 950, easing: 'cubic-bezier(.35,.05,.35,1)' }).finished;
+        const halfTurns = faceAngle === nextAngle ? 6 : 5;
+        const endAngle = faceAngle + halfTurns * 180;
+        const frames = [
+          pose(0, 0, 0, 0, faceAngle),
+          pose(.08, 0, 3, -7, faceAngle, 1.03, .95),
+        ];
+
+        // Bring each face squarely into view as the coin arcs through the air.
+        for (let turn = 1; turn <= halfTurns; turn++) {
+          const progress = turn / halfTurns;
+          const arc = Math.sin(Math.PI * progress);
+          const offset = .08 + .78 * progress;
+          const angle = faceAngle + turn * 180;
+          const x = 23 * Math.sin(2 * Math.PI * progress);
+          const y = -49 * arc;
+          const tilt = 14 * arc * Math.sin(2 * Math.PI * progress + .5);
+          frames.push(pose(offset - .017, x, y, tilt, angle - 13));
+          frames.push(pose(offset, x, y, tilt, angle, 1 + .07 * arc,
+            turn === halfTurns ? .91 : 1 + .07 * arc));
+        }
+
+        frames.push(
+          pose(.93, 0, -9, 5, endAngle, 1.02, 1.02),
+          pose(1, 0, 0, 0, endAngle),
+        );
+        stage.classList.add('tossing');
+        await coin.animate(frames, { duration: 2300 }).finished;
       }
     } finally {
+      stage.classList.remove('tossing');
       faceAngle = nextAngle;
       coin.style.transform = 'rotateY(' + faceAngle + 'deg)';
       result.textContent = tails ? 'Tails!' : 'Heads!';
