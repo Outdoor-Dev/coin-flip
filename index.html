@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coin Flip</title>
+<style>
+  * { box-sizing: border-box }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    padding: 16px; background: #eef3fb; color: #14274a;
+    font-family: system-ui, sans-serif; text-align: center;
+  }
+  main {
+    width: min(100%, 400px); padding: 24px 16px; background: white;
+    border-radius: 24px; box-shadow: 0 8px 28px #14274a16;
+  }
+  h1 { margin: 0 0 20px; font-size: 28px }
+  .stage { perspective: 700px; padding-top: 18px }
+  .coin {
+    position: relative; width: min(160px, 70vw); aspect-ratio: 1;
+    margin: auto; transform-style: preserve-3d;
+  }
+  .face {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    border-radius: 50%; border: 5px solid; backface-visibility: hidden;
+    font-size: 27px; font-weight: 800;
+    box-shadow: inset 0 0 0 6px #ffffff55;
+  }
+  .heads { background: #1658cb; color: white; border-color: #0e3d93 }
+  .tails {
+    background: #ffd64a; color: #402b00; border-color: #d49c17;
+    transform: rotateY(180deg);
+  }
+  #result { min-height: 1.5em; font-size: 17px; font-weight: 650 }
+  button {
+    border: 0; border-radius: 12px; background: #14274a; color: white;
+    padding: 12px 24px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  button:hover { background: #244578 }
+  button:focus-visible { outline: 3px solid #1658cb; outline-offset: 4px }
+  button[aria-disabled="true"] { opacity: .65; cursor: wait }
+</style>
+</head>
+<body>
+<main>
+  <h1>Coin Flip</h1>
+  <div class="stage" aria-hidden="true">
+    <div class="coin" id="coin">
+      <div class="face heads">Heads</div>
+      <div class="face tails">Tails</div>
+    </div>
+  </div>
+  <p id="result" role="status">Ready to flip</p>
+  <button id="flip" type="button">Flip Coin</button>
+</main>
+<script>
+  const coin = document.getElementById('coin');
+  const result = document.getElementById('result');
+  const button = document.getElementById('flip');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let faceAngle = 0;
+  let flipping = false;
+
+  button.addEventListener('click', async () => {
+    if (flipping) return;
+
+    const tails = crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 1;
+    const nextAngle = tails ? 180 : 0;
+    flipping = true;
+    button.setAttribute('aria-disabled', 'true');
+    result.textContent = 'Flipping…';
+
+    try {
+      if (!reducedMotion.matches) {
+        const endAngle = 1440 + nextAngle;
+        const middleAngle = (faceAngle + endAngle) / 2;
+        await coin.animate([
+          { transform: 'rotateY(' + faceAngle + 'deg)' },
+          { transform: 'translateY(-28px) rotateY(' + middleAngle + 'deg)' },
+          { transform: 'rotateY(' + endAngle + 'deg)' }
+        ], { duration: 950, easing: 'cubic-bezier(.35,.05,.35,1)' }).finished;
+      }
+    } finally {
+      faceAngle = nextAngle;
+      coin.style.transform = 'rotateY(' + faceAngle + 'deg)';
+      result.textContent = tails ? 'Tails!' : 'Heads!';
+      button.removeAttribute('aria-disabled');
+      flipping = false;
+    }
+  });
+</script>
+</body>
+</html>
